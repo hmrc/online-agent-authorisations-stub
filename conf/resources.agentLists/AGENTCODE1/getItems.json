@@ -1,0 +1,15 @@
+{
+  "totalItems": 2,
+  "requests": [
+    {
+      "authReqId": 1000,
+      "service": "SA",
+      "status": 1
+    },
+    {
+      "authReqId": 1001,
+      "service": "CT",
+      "status": 1
+    }
+  ]
+}

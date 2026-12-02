@@ -1,3 +1,4 @@
 # microservice specific routes
 
 POST       /count-agent-lists       uk.gov.hmrc.onlineagentauthorisationsstub.controllers.AgentListsController.countAgentLists
+POST       /get-items               uk.gov.hmrc.onlineagentauthorisationsstub.controllers.AgentListsController.getItems
