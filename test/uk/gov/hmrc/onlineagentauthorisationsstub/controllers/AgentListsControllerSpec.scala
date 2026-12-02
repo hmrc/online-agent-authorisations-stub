@@ -86,4 +86,56 @@ class AgentListsControllerSpec extends AnyWordSpec with Matchers with GuiceOneAp
       (contentAsJson(result) \ "message").as[String] should include("Invalid payload")
     }
   }
+
+  private def getItems(body: JsValue): Future[Result] =
+    controller.getItems(
+      FakeRequest("POST", "/get-items")
+        .withHeaders("Content-Type" -> "application/json")
+        .withBody(body)
+    )
+
+  private def itemsRequest(agentId: String): JsValue =
+    Json.obj("agentId" -> agentId, "status" -> 1, "startCount" -> 0, "incCount" -> 30)
+
+  ".getItems" should {
+
+    "return 200 and the agent's 2 requests for AGENTCODE1" in {
+      val result = getItems(itemsRequest("AGENTCODE1"))
+
+      status(result) shouldBe Status.OK
+      contentType(result) shouldBe Some("application/json")
+      (contentAsJson(result) \ "totalItems").as[Int] shouldBe 2
+      (contentAsJson(result) \ "requests").as[Seq[JsValue]] should have size 2
+    }
+
+    Seq("UNDERLIMIT" -> 29, "ATLIMIT" -> 30, "OVERLIMIT" -> 31).foreach { case (agentId, total) =>
+      s"return $total requests for $agentId" in {
+        val result = getItems(itemsRequest(agentId))
+
+        status(result) shouldBe Status.OK
+        (contentAsJson(result) \ "totalItems").as[Int] shouldBe total
+        (contentAsJson(result) \ "requests").as[Seq[JsValue]] should have size total
+      }
+    }
+
+    "return 200 and no requests when there is no file for the agent code" in {
+      val result = getItems(itemsRequest("123456789"))
+
+      status(result) shouldBe Status.OK
+      contentAsJson(result) shouldBe Json.obj("totalItems" -> 0, "requests" -> Json.arr())
+    }
+
+    "return 500 when the agent code is INTERNALSERVERERROR" in {
+      val result = getItems(itemsRequest(AgentListsController.ErrorAgentCode))
+
+      status(result) shouldBe Status.INTERNAL_SERVER_ERROR
+    }
+
+    "return 400 when a field is missing" in {
+      val result = getItems(Json.obj("agentId" -> "AGENTCODE1"))
+
+      status(result) shouldBe Status.BAD_REQUEST
+      (contentAsJson(result) \ "message").as[String] should include("Invalid payload")
+    }
+  }
 }

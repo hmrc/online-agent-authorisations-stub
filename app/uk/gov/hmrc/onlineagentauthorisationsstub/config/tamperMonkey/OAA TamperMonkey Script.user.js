@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         OAA Script
 // @namespace    http://localhost
-// @lastupdate   20/11/2026
-// @version      1.0.4
+// @lastupdate   02/12/2026
+// @version      1.0.5
 // @description  Automates logging in to Online Agent Authorisations (OAA) via auth-login-stub. Install Tampermonkey on Chrome or Greasemonkey on Firefox and add this to your userscripts.
 // @match        http://localhost:9949/gg/sign-in*
 // @match        http://localhost:9949/auth-login-stub/gg-sign-in*
@@ -14,7 +14,7 @@
 // ==/UserScript==
 
 // Note: This should match the version on line 5
-var scriptVersion = "1.0.4";
+var scriptVersion = "1.0.5";
 
 // Where to land after sign in
 var servicePath = "/online-agent-authorisations-frontend";
@@ -67,6 +67,12 @@ var userProfiles = [
     { description: "Agent - no requests (0 and 0)",              affinityGroup: "Agent", agentCode: "NOREQUESTS",          email: "agent@example.com", expect: "AC1",   enrolments: [enrol("SA")] },
     { description: "Agent - backend error (500)",                affinityGroup: "Agent", agentCode: "INTERNALSERVERERROR", email: "agent@example.com", expect: "Error", enrolments: [enrol("SA")] },
 
+    { divider: "Request Limit" },
+    { description: "Agent - 29 unsubmitted: Request an authorisation opens AC2",        affinityGroup: "Agent", agentCode: "UNDERLIMIT",          email: "agent@example.com", expect: "AC1", enrolments: [enrol("SA")] },
+    { description: "Agent - 30 unsubmitted: Request an authorisation goes to AC6",      affinityGroup: "Agent", agentCode: "ATLIMIT",             email: "agent@example.com", expect: "AC1", enrolments: [enrol("SA")] },
+    { description: "Agent - 31 unsubmitted: Request an authorisation goes to AC6",      affinityGroup: "Agent", agentCode: "OVERLIMIT",           email: "agent@example.com", expect: "AC1", enrolments: [enrol("SA")] },
+    { description: "Agent - SA and CT: Continue on AC2 goes to Select service (AC3)",   affinityGroup: "Agent", agentCode: "AGENTCODE1",          email: "agent@example.com", expect: "AC1", enrolments: [enrol("SA"), enrol("CT")] },
+
     { divider: "Credential Role" },
     { description: "Administrator (User) - sees every Your account link",              affinityGroup: "Agent", agentCode: "AGENTCODE1", email: "agent@example.com", credentialRole: "User",      expect: "AC1", enrolments: [enrol("SA")] },
     { description: "Assistant - only change details and change password, no admin links", affinityGroup: "Agent", agentCode: "AGENTCODE1", email: "agent@example.com", credentialRole: "Assistant", expect: "AC1", enrolments: [enrol("SA")] },
@@ -95,6 +101,7 @@ var sectionColors = {
     'getting-started':   '#3b82f6',
     'single-enrolment':  '#10b981',
     'request-counts':    '#0ea5e9',
+    'request-limit':     '#6366f1',
     'credential-role':   '#14b8a6',
     'mixed-enrolments':  '#8b5cf6',
     'not-activated':     '#f59e0b',

@@ -16,9 +16,9 @@
 
 package uk.gov.hmrc.onlineagentauthorisationsstub.controllers
 
-import play.api.libs.json.{JsValue, Json}
-import play.api.mvc.{Action, ControllerComponents}
-import uk.gov.hmrc.onlineagentauthorisationsstub.models.requests.CountAgentListsRequest
+import play.api.libs.json.{JsValue, Json, Reads}
+import play.api.mvc.{Action, ControllerComponents, Request, Result}
+import uk.gov.hmrc.onlineagentauthorisationsstub.models.requests.{CountAgentListsRequest, GetItemsRequest}
 import uk.gov.hmrc.onlineagentauthorisationsstub.util.StubResource
 import uk.gov.hmrc.play.bootstrap.backend.controller.BackendController
 
@@ -32,30 +32,41 @@ class AgentListsController @Inject()(cc: ControllerComponents)
   import AgentListsController.*
 
   def countAgentLists: Action[JsValue] = Action.async(parse.json) { implicit request =>
-    request.body.validate[CountAgentListsRequest].fold(
+    stubbed[CountAgentListsRequest]("countAgentLists", CountAgentListsFile)(_.agentCode)
+  }
+
+  def getItems: Action[JsValue] = Action.async(parse.json) { implicit request =>
+    stubbed[GetItemsRequest]("getItems", GetItemsFile)(_.agentId)
+  }
+
+  /** Validates the body, then returns the agent code's file, the default file, or a 500 for the error agent code. */
+  private def stubbed[A: Reads](method: String, fileName: String)(agentCode: A => String)
+                               (implicit request: Request[JsValue]): Future[Result] =
+    request.body.validate[A].fold(
       invalid => {
-        logger.error(s"[AgentListsController][countAgentLists]: Failed to validate payload, errors: $invalid")
+        logger.error(s"[AgentListsController][$method]: Failed to validate payload, errors: $invalid")
         Future.successful(BadRequest(Json.obj("message" -> s"Invalid payload: $invalid")))
       },
       payload =>
-        payload.agentCode match {
+        agentCode(payload) match {
           case ErrorAgentCode =>
-            logger.info("[AgentListsController][countAgentLists]: Returning a stubbed 500")
+            logger.info(s"[AgentListsController][$method]: Returning a stubbed 500")
             Future.successful(InternalServerError(Json.obj("message" -> "Stubbed internal server error")))
-          case agentCode =>
-            val agentPath = s"$basePath/$agentCode/$fileName"
-            val path      = if (agentCode.matches(SafeAgentCode) && resourceExists(agentPath)) agentPath else defaultPath
-            logger.info(s"[AgentListsController][countAgentLists]: Returning $path")
+          case code =>
+            val agentPath = s"$basePath/$code/$fileName"
+            val path      = if (code.matches(SafeAgentCode) && resourceExists(agentPath)) agentPath else defaultPath(fileName)
+            logger.info(s"[AgentListsController][$method]: Returning $path")
             Future.successful(jsonResourceAsResponse(path))
         }
     )
-  }
 }
 
 object AgentListsController {
   val ErrorAgentCode: String        = "INTERNALSERVERERROR"
   private val SafeAgentCode: String = "[A-Za-z0-9]+"
   private val basePath: String      = "/resources.agentLists"
-  private val fileName: String      = "countAgentLists.json"
-  val defaultPath: String           = s"$basePath/default/$fileName"
+  val CountAgentListsFile: String   = "countAgentLists.json"
+  val GetItemsFile: String          = "getItems.json"
+
+  def defaultPath(fileName: String): String = s"$basePath/default/$fileName"
 }
