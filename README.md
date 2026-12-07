@@ -41,11 +41,16 @@ Agent codes are only used to find a file when they are letters and numbers. Anyt
 
 ### Scenario agent codes
 
-| Agent code | Result |
-|---|---|
-| `AGENTCODE1` | Success, with data |
-| Any other agent code (for example `NOREQUESTS`, or auth-login-stub's default `123456789`) | Success, with the default data |
-| `INTERNALSERVERERROR` | `500 Internal Server Error` |
+| Agent code | `count-agent-lists` | `get-items` |
+|---|---|---|
+| `AGENTCODE1` | 2 unsubmitted, 3 waiting for a code | 2 requests |
+| `UNDERLIMIT` | Default data | 29 requests (under the request limit) |
+| `ATLIMIT` | Default data | 30 requests (at the request limit) |
+| `OVERLIMIT` | Default data | 31 requests (over the request limit) |
+| Any other agent code (for example `NOREQUESTS`, or auth-login-stub's default `123456789`) | 0 and 0 | No requests |
+| `INTERNALSERVERERROR` | `500 Internal Server Error` | `500 Internal Server Error` |
+
+`get-items` returns the same file whatever `status`, `startCount` and `incCount` are sent.
 
 To add a scenario, add a folder named after the agent code with the response files in it, and add a matching profile to the Tampermonkey script.
 
@@ -57,7 +62,7 @@ The script is at [config/tamperMonkey](app/uk/gov/hmrc/onlineagentauthorisations
 2. Add the script as a new userscript.
 3. Go to http://localhost:9949/auth-login-stub/gg-sign-in and pick a profile.
 
-Each profile sets the affinity group, agent code, email and enrolments, and shows which page it should land on (`AC1`, `Activate`, `Unauthorised` or `Error`). The scenario agent codes above are under "Request Counts".
+Each profile sets the affinity group, agent code, email and enrolments, and shows which page it should land on (`AC1`, `Activate`, `Unauthorised` or `Error`). The scenario agent codes above are under "Request Counts" and "Request Limit".
 
 When you change the script, bump the version on line 5 and in `scriptVersion` so Tampermonkey picks up the update.
 
