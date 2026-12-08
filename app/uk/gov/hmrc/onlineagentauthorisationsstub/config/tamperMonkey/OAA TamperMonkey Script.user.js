@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         OAA Script
 // @namespace    http://localhost
-// @lastupdate   02/12/2026
-// @version      1.0.5
+// @lastupdate   08/12/2026
+// @version      1.0.6
 // @description  Automates logging in to Online Agent Authorisations (OAA) via auth-login-stub. Install Tampermonkey on Chrome or Greasemonkey on Firefox and add this to your userscripts.
 // @match        http://localhost:9949/gg/sign-in*
 // @match        http://localhost:9949/auth-login-stub/gg-sign-in*
@@ -14,7 +14,7 @@
 // ==/UserScript==
 
 // Note: This should match the version on line 5
-var scriptVersion = "1.0.5";
+var scriptVersion = "1.0.6";
 
 // Where to land after sign in
 var servicePath = "/online-agent-authorisations-frontend";
@@ -79,6 +79,7 @@ var userProfiles = [
 
     { divider: "Mixed Enrolments" },
     { description: "Agent - SA activated, CT not yet activated",           affinityGroup: "Agent", agentCode: "AGENTCODE1", email: "agent@example.com", expect: "AC1", enrolments: [enrol("SA"), enrol("CT", NOT_YET)] },
+    { description: "Agent - SA and CT activated, PAYE not yet activated: AC3 shows Corporation Tax and Self Assessment only", affinityGroup: "Agent", agentCode: "AGENTCODE1", email: "agent@example.com", expect: "AC1", enrolments: [enrol("SA"), enrol("CT"), enrol("PAYE", NOT_YET)] },
     { description: "Agent - HMCE-VAT-AGNT and HMRC-NOVRN-AGNT (HMCE wins)", affinityGroup: "Agent", agentCode: "AGENTCODE1", email: "agent@example.com", expect: "AC1", enrolments: [enrol("HMCE"), enrol("NOVRN")] },
     { description: "Agent - HMCE not yet activated, NOVRN activated",      affinityGroup: "Agent", agentCode: "AGENTCODE1", email: "agent@example.com", expect: "AC1", enrolments: [enrol("HMCE", NOT_YET), enrol("NOVRN")] },
     { description: "Agent - no email address",                             affinityGroup: "Agent", agentCode: "AGENTCODE1", email: "", expect: "AC1", enrolments: [enrol("SA")] },
