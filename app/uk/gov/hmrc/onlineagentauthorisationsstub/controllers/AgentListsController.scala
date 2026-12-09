@@ -16,9 +16,9 @@
 
 package uk.gov.hmrc.onlineagentauthorisationsstub.controllers
 
-import play.api.libs.json.{JsValue, Json, Reads}
+import play.api.libs.json.{JsPath, JsValue, Json, JsonValidationError, Reads}
 import play.api.mvc.{Action, ControllerComponents, Request, Result}
-import uk.gov.hmrc.onlineagentauthorisationsstub.models.requests.{CountAgentListsRequest, GetItemsRequest}
+import uk.gov.hmrc.onlineagentauthorisationsstub.models.requests.{AddItemRequest, CountAgentListsRequest, GetItemsRequest}
 import uk.gov.hmrc.onlineagentauthorisationsstub.util.StubResource
 import uk.gov.hmrc.play.bootstrap.backend.controller.BackendController
 
@@ -39,14 +39,29 @@ class AgentListsController @Inject()(cc: ControllerComponents)
     stubbed[GetItemsRequest]("getItems", GetItemsFile)(_.agentId)
   }
 
+  /** Validates the body, then returns a duplicate (-1), a 500 or a new request ID, depending on the client's UTR. */
+  def addItem: Action[JsValue] = Action.async(parse.json) { implicit request =>
+    request.body.validate[AddItemRequest].fold(
+      invalidPayload("addItem"),
+      payload =>
+        Future.successful(payload.utr match {
+          case Some(DuplicateUtr) =>
+            logger.info(s"[AgentListsController][addItem]: Returning a stubbed duplicate")
+            Ok(Json.obj("authReqId" -> DuplicateAuthReqId))
+          case Some(ErrorUtr) =>
+            logger.info(s"[AgentListsController][addItem]: Returning a stubbed 500")
+            InternalServerError(Json.obj("message" -> "Stubbed internal server error"))
+          case _ =>
+            Ok(Json.obj("authReqId" -> NewAuthReqId))
+        })
+    )
+  }
+
   /** Validates the body, then returns the agent code's file, the default file, or a 500 for the error agent code. */
   private def stubbed[A: Reads](method: String, fileName: String)(agentCode: A => String)
                                (implicit request: Request[JsValue]): Future[Result] =
     request.body.validate[A].fold(
-      invalid => {
-        logger.error(s"[AgentListsController][$method]: Failed to validate payload, errors: $invalid")
-        Future.successful(BadRequest(Json.obj("message" -> s"Invalid payload: $invalid")))
-      },
+      invalidPayload(method),
       payload =>
         agentCode(payload) match {
           case ErrorAgentCode =>
@@ -59,6 +74,11 @@ class AgentListsController @Inject()(cc: ControllerComponents)
             Future.successful(jsonResourceAsResponse(path))
         }
     )
+
+  private def invalidPayload(method: String)(invalid: scala.collection.Seq[(JsPath, scala.collection.Seq[JsonValidationError])]): Future[Result] = {
+    logger.error(s"[AgentListsController][$method]: Failed to validate payload, errors: $invalid")
+    Future.successful(BadRequest(Json.obj("message" -> s"Invalid payload: $invalid")))
+  }
 }
 
 object AgentListsController {
@@ -67,6 +87,12 @@ object AgentListsController {
   private val basePath: String      = "/resources.agentLists"
   val CountAgentListsFile: String   = "countAgentLists.json"
   val GetItemsFile: String          = "getItems.json"
+
+  /** add-item scenarios, keyed on the client's UTR in knownFacts. */
+  val DuplicateUtr: String       = "1111111111"
+  val ErrorUtr: String           = "5000000000"
+  val DuplicateAuthReqId: Long   = -1L
+  val NewAuthReqId: Long         = 42L
 
   def defaultPath(fileName: String): String = s"$basePath/default/$fileName"
 }

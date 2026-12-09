@@ -21,7 +21,7 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import org.scalatestplus.play.guice.GuiceOneAppPerSuite
 import play.api.http.Status
-import play.api.libs.json.{JsValue, Json}
+import play.api.libs.json.{JsNull, JsObject, JsValue, Json}
 import play.api.mvc.Result
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
@@ -136,6 +136,85 @@ class AgentListsControllerSpec extends AnyWordSpec with Matchers with GuiceOneAp
 
       status(result) shouldBe Status.BAD_REQUEST
       (contentAsJson(result) \ "message").as[String] should include("Invalid payload")
+    }
+  }
+
+  private def addItem(body: JsValue): Future[Result] =
+    controller.addItem(
+      FakeRequest("POST", "/add-item")
+        .withHeaders("Content-Type" -> "application/json")
+        .withBody(body)
+    )
+
+  private def addItemRequest(knownFacts: String): JsObject = Json.obj(
+    "irAgentRef"   -> "SA0001",
+    "service"      -> "SA",
+    "agentOwnRef"  -> "Joe SA",
+    "status"       -> 1,
+    "gwAgentId"    -> "V3264H",
+    "knownFacts"   -> knownFacts,
+    "clientName"   -> "",
+    "authCode"     -> "",
+    "expiryDate"   -> JsNull,
+    "tryCount"     -> 0,
+    "batchId"      -> JsNull,
+    "batchDate"    -> JsNull,
+    "emailAddress" -> "test@example.com",
+    "channel"      -> JsNull,
+    "userId"       -> "cred-123"
+  )
+
+  private def knownFactsFor(utr: String): String = s"UTR^$utr|NINO^|POSTCODE^TF3 4ER|ABROADSIGNAL^N|"
+
+  ".addItem" should {
+
+    "return 200 and a new request ID for any other UTR" in {
+      val result = addItem(addItemRequest(knownFactsFor("1897676568")))
+
+      status(result) shouldBe Status.OK
+      contentType(result) shouldBe Some("application/json")
+      contentAsJson(result) shouldBe Json.obj("authReqId" -> 42)
+    }
+
+    "return 200 and -1 for the duplicate UTR 1111111111" in {
+      val result = addItem(addItemRequest(knownFactsFor(AgentListsController.DuplicateUtr)))
+
+      status(result) shouldBe Status.OK
+      contentAsJson(result) shouldBe Json.obj("authReqId" -> -1)
+    }
+
+    "return 500 for the error UTR 5000000000" in {
+      val result = addItem(addItemRequest(knownFactsFor(AgentListsController.ErrorUtr)))
+
+      status(result) shouldBe Status.INTERNAL_SERVER_ERROR
+      (contentAsJson(result) \ "message").as[String] should include("Stubbed")
+    }
+
+    "return 200 and a new request ID when the known facts have no UTR" in {
+      val result = addItem(addItemRequest("NINO^AB123456C|POSTCODE^TF3 4ER|ABROADSIGNAL^N|"))
+
+      status(result) shouldBe Status.OK
+      contentAsJson(result) shouldBe Json.obj("authReqId" -> 42)
+    }
+
+    "return 400 when the known facts are missing" in {
+      val result = addItem(addItemRequest(knownFactsFor("1897676568")) - "knownFacts")
+
+      status(result) shouldBe Status.BAD_REQUEST
+      (contentAsJson(result) \ "message").as[String] should include("Invalid payload")
+    }
+
+    "return 400 when the agent code is missing" in {
+      val result = addItem(addItemRequest(knownFactsFor("1897676568")) - "gwAgentId")
+
+      status(result) shouldBe Status.BAD_REQUEST
+      (contentAsJson(result) \ "message").as[String] should include("Invalid payload")
+    }
+
+    "return 400 when the payload is not an object" in {
+      val result = addItem(Json.arr())
+
+      status(result) shouldBe Status.BAD_REQUEST
     }
   }
 }
