@@ -54,6 +54,16 @@ Agent codes are only used to find a file when they are letters and numbers. Anyt
 
 To add a scenario, add a folder named after the agent code with the response files in it, and add a matching profile to the Tampermonkey script.
 
+### Scenario client UTRs (`add-item`)
+
+`add-item` has no files. Its response depends on the client's UTR in `knownFacts` (the value after `UTR^`, up to the next `|`), whatever the agent code. The body must include `gwAgentId` and `knownFacts`, otherwise it returns `400 Bad Request`.
+
+| Client UTR | `add-item` |
+|---|---|
+| `1111111111` | `{ "authReqId": -1 }` (the agent already has a request for this client) |
+| `5000000000` | `500 Internal Server Error` |
+| Any other UTR, or no UTR | `{ "authReqId": 42 }` |
+
 ## Tampermonkey script
 
 The script is at [config/tamperMonkey](app/uk/gov/hmrc/onlineagentauthorisationsstub/config/tamperMonkey).
@@ -63,6 +73,24 @@ The script is at [config/tamperMonkey](app/uk/gov/hmrc/onlineagentauthorisations
 3. Go to http://localhost:9949/auth-login-stub/gg-sign-in and pick a profile.
 
 Each profile sets the affinity group, agent code, email and enrolments, and shows which page it should land on (`AC1`, `Activate`, `Unauthorised` or `Error`). The scenario agent codes above are under "Request Counts" and "Request Limit".
+
+### SA journey outcomes
+
+The "SA Journey Outcomes" profiles sign in as an SA agent and land on the Self Assessment UTR page, so you can see every outcome. The script only signs you in; you fill in the pages yourself. Each profile shows what to enter.
+
+| Profile | Agent code | What to do | What you see |
+|---|---|---|---|
+| Request added | AGENTCODE1 | Enter UTR 1897676568 (or any UTR not below), then Add the request | Request added |
+| Already requested | AGENTCODE1 | Enter UTR 1111111111, then Add the request | Already requested (AC5) |
+| Add-item fails | AGENTCODE1 | Enter UTR 5000000000, then Add the request | System error (500) |
+| 29 unsubmitted | UNDERLIMIT | Nothing | UTR page opens as normal |
+| 30 unsubmitted | ATLIMIT | Nothing | Redirect to Maximum requests reached (AC8) |
+| 31 unsubmitted | OVERLIMIT | Nothing | Redirect to Maximum requests reached (AC8) |
+| Request count fails | INTERNALSERVERERROR | Nothing | System error (500) |
+
+AC5 and AC8 aren't built yet, so those redirects currently end on a 404.
+
+A profile can set `landing` (the path to land on after sign in) and `enter` (a line telling the tester what to type).
 
 When you change the script, bump the version on line 5 and in `scriptVersion` so Tampermonkey picks up the update.
 

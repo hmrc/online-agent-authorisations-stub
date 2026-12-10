@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         OAA Script
 // @namespace    http://localhost
-// @lastupdate   08/12/2026
-// @version      1.0.6
+// @lastupdate   09/12/2026
+// @version      1.1.0
 // @description  Automates logging in to Online Agent Authorisations (OAA) via auth-login-stub. Install Tampermonkey on Chrome or Greasemonkey on Firefox and add this to your userscripts.
 // @match        http://localhost:9949/gg/sign-in*
 // @match        http://localhost:9949/auth-login-stub/gg-sign-in*
@@ -14,7 +14,7 @@
 // ==/UserScript==
 
 // Note: This should match the version on line 5
-var scriptVersion = "1.0.6";
+var scriptVersion = "1.1.0";
 
 // Where to land after sign in
 var servicePath = "/online-agent-authorisations-frontend";
@@ -50,6 +50,9 @@ function allEnrolments(status) {
 }
 
 
+// Where a profile lands after sign in (default: the AC1 landing page)
+var SA_UTR_PAGE = "/agent-authorisation/request-authorisation/self-assessment/unique-taxpayer-reference";
+
 var userProfiles = [
     { divider: "Getting Started" },
     { description: "Agent - all six enrolments activated", affinityGroup: "Agent", agentCode: "AGENTCODE1", email: "agent@example.com", expect: "AC1", enrolments: allEnrolments(ACTIVATED) },
@@ -72,6 +75,17 @@ var userProfiles = [
     { description: "Agent - 30 unsubmitted: Request an authorisation goes to AC6",      affinityGroup: "Agent", agentCode: "ATLIMIT",             email: "agent@example.com", expect: "AC1", enrolments: [enrol("SA")] },
     { description: "Agent - 31 unsubmitted: Request an authorisation goes to AC6",      affinityGroup: "Agent", agentCode: "OVERLIMIT",           email: "agent@example.com", expect: "AC1", enrolments: [enrol("SA")] },
     { description: "Agent - SA and CT: Continue on AC2 goes to Select service (AC3)",   affinityGroup: "Agent", agentCode: "AGENTCODE1",          email: "agent@example.com", expect: "AC1", enrolments: [enrol("SA"), enrol("CT")] },
+
+    { divider: "SA Journey Outcomes" },
+    // These land on the SA UTR page. The request limit and count error come from the agent code,
+    // so they show straight away. Add-item outcomes come from the UTR you type (the stub keys on it).
+    { description: "SA - request added",                       affinityGroup: "Agent", agentCode: "AGENTCODE1",          email: "agent@example.com", landing: SA_UTR_PAGE, expect: "Added", enter: "Enter UTR 1897676568 (or any UTR not below), then Add the request: Request added", enrolments: [enrol("SA")] },
+    { description: "SA - already requested (duplicate)",       affinityGroup: "Agent", agentCode: "AGENTCODE1",          email: "agent@example.com", landing: SA_UTR_PAGE, expect: "AC5",   enter: "Enter UTR 1111111111, then Add the request: Already requested (AC5, not built yet so 404)", enrolments: [enrol("SA")] },
+    { description: "SA - add-item fails (500)",                affinityGroup: "Agent", agentCode: "AGENTCODE1",          email: "agent@example.com", landing: SA_UTR_PAGE, expect: "Error", enter: "Enter UTR 5000000000, then Add the request: System error", enrolments: [enrol("SA")] },
+    { description: "SA - 29 unsubmitted: UTR page opens",      affinityGroup: "Agent", agentCode: "UNDERLIMIT",          email: "agent@example.com", landing: SA_UTR_PAGE, expect: "UTR",   enter: "One under the limit, so the journey carries on as normal", enrolments: [enrol("SA")] },
+    { description: "SA - 30 unsubmitted: limit reached",       affinityGroup: "Agent", agentCode: "ATLIMIT",             email: "agent@example.com", landing: SA_UTR_PAGE, expect: "Limit", enter: "The UTR page redirects to Maximum requests reached (AC8, not built yet so 404)", enrolments: [enrol("SA")] },
+    { description: "SA - 31 unsubmitted: limit reached",       affinityGroup: "Agent", agentCode: "OVERLIMIT",           email: "agent@example.com", landing: SA_UTR_PAGE, expect: "Limit", enter: "The UTR page redirects to Maximum requests reached (AC8, not built yet so 404)", enrolments: [enrol("SA")] },
+    { description: "SA - request count fails (500)",           affinityGroup: "Agent", agentCode: "INTERNALSERVERERROR", email: "agent@example.com", landing: SA_UTR_PAGE, expect: "Error", enter: "The limit check on the UTR page fails: System error", enrolments: [enrol("SA")] },
 
     { divider: "Credential Role" },
     { description: "Administrator (User) - sees every Your account link",              affinityGroup: "Agent", agentCode: "AGENTCODE1", email: "agent@example.com", credentialRole: "User",      expect: "AC1", enrolments: [enrol("SA")] },
@@ -103,6 +117,7 @@ var sectionColors = {
     'single-enrolment':  '#10b981',
     'request-counts':    '#0ea5e9',
     'request-limit':     '#6366f1',
+    'sa-journey-outcomes': '#f97316',
     'credential-role':   '#14b8a6',
     'mixed-enrolments':  '#8b5cf6',
     'not-activated':     '#f59e0b',
@@ -248,6 +263,11 @@ function createOverlay() {
     .user-type-selector .row-expect.expect-activate { background: #fef3c7; color: #92400e; }
     .user-type-selector .row-expect.expect-unauthorised { background: #fee2e2; color: #991b1b; }
     .user-type-selector .row-expect.expect-error { background: #e5e7eb; color: #374151; }
+    .user-type-selector .row-expect.expect-added { background: #dcfce7; color: #166534; }
+    .user-type-selector .row-expect.expect-ac5 { background: #fef3c7; color: #92400e; }
+    .user-type-selector .row-expect.expect-limit { background: #fee2e2; color: #991b1b; }
+    .user-type-selector .row-expect.expect-utr { background: #dbeafe; color: #1e40af; }
+    .user-type-selector .row-enter { display: block; margin-top: 4px; font-size: 12px; color: #9a3412; }
     .user-type-selector .row-tech { color: #94a3b8; font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.01em; }
 
     .user-type-selector[data-section] { border-left: 3px solid transparent; }
@@ -401,7 +421,7 @@ function createOverlay() {
               <span class='help-step-num'>2</span>
               <span class='help-step-title'>Add a profile entry</span>
             </div>
-            <p class='help-step-desc'>Use <code>enrol(code, status, value)</code> to add enrolments. Codes are <code>SA</code>, <code>CT</code>, <code>PAYE</code>, <code>HMCE</code>, <code>NOVRN</code> and <code>MGD</code>. Status defaults to <code>ACTIVATED</code> and the value defaults to the one in <code>ENROLMENTS</code>. <code>expect</code> is <code>AC1</code>, <code>Activate</code>, <code>Unauthorised</code> or <code>Error</code>, and only drives the badge.</p>
+            <p class='help-step-desc'>Use <code>enrol(code, status, value)</code> to add enrolments. Codes are <code>SA</code>, <code>CT</code>, <code>PAYE</code>, <code>HMCE</code>, <code>NOVRN</code> and <code>MGD</code>. Status defaults to <code>ACTIVATED</code> and the value defaults to the one in <code>ENROLMENTS</code>. <code>expect</code> is <code>AC1</code>, <code>Activate</code>, <code>Unauthorised</code>, <code>Error</code>, <code>Added</code>, <code>AC5</code>, <code>Limit</code> or <code>UTR</code>, and only drives the badge. Optional: <code>landing</code> is the path to land on after sign in (default the AC1 landing page), and <code>enter</code> is a line telling the tester what to type there.</p>
             <div class='help-code-block'>
               <pre>${escapeHtml(profileSnippet)}</pre>
               <button class='help-copy-btn'>Copy</button>
@@ -470,6 +490,7 @@ function createOverlay() {
                     '<span class="row-expect expect-' + slugify(expect) + '">' + escapeHtml(expect) + '</span>' +
                     '<span class="row-tech">' + techHtml + '</span>' +
                     '</span>' +
+                    (entry.enter ? '<span class="row-enter">' + escapeHtml(entry.enter) + '</span>' : '') +
                     '</a>' +
                     '</div>';
                 profileList.insertAdjacentHTML('beforeend', rowHtml);
@@ -623,9 +644,9 @@ function toggleFormSubmit() {
 // ---------------------------------------------------------------------------
 // Filling the auth-login-stub form
 // ---------------------------------------------------------------------------
-function redirectUrl() {
+function redirectUrl(entry) {
     var isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
-    return (isLocal ? localServiceHost : "") + servicePath;
+    return (isLocal ? localServiceHost : "") + servicePath + ((entry && entry.landing) || "");
 }
 
 function clearEnrolmentRows() {
@@ -642,7 +663,7 @@ function ensureEnrolmentRow(index) {
 }
 
 function submitForm(entry, autoSubmit) {
-    $("input[type='text'][name='redirectionUrl']").val(redirectUrl());
+    $("input[type='text'][name='redirectionUrl']").val(redirectUrl(entry));
     $("input[type='text'][name='authorityId']").val(entry.authorityId || "");
     $("select[name='affinityGroup']").val(entry.affinityGroup).trigger('change');
     $("input[name='email']").val(entry.email || "");
